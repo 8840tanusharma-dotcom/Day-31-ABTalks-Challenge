@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Supply Chain Control Tower</title>
+<style>
+/* ============================================================
+   TOKENS
+   ============================================================ */
+:root{
+  --bg-void:#060a12;
+  --bg-panel:#0d1420;
+  --bg-panel-2:#101a29;
+  --bg-card:#0f1826;
+  --line:#1c2b3f;
+  --line-bright:#2a4463;
+  --text-hi:#e8f1fb;
+  --text-mid:#9db2c9;
+  --text-dim:#5c718a;
+  --cyan:#33e6ff;
+  --cyan-dim:#0f7d94;
+  --blue:#4a8dff;
+  --red:#ff4d5e;
+  --red-dim:#5c1e26;
+  --orange:#ffa53d;
+  --orange-dim:#5c3d18;
+  --green:#3ee08c;
+  --green-dim:#124a30;
+  --font-display:'Segoe UI Semibold','Segoe UI',system-ui,-apple-system,sans-serif;
+  --font-body:'Segoe UI',system-ui,-apple-system,sans-serif;
+  --font-mono:'Consolas','SF Mono',ui-monospace,Menlo,monospace;
+  --radius:10px;
+  --shadow-glow-cyan:0 0 18px rgba(51,230,255,.18);
+  --shadow-glow-red:0 0 20px rgba(255,77,94,.28);
+}
+
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important;}
+}
+
+*{box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  margin:0;
+  background:var(--bg-void);
+  color:var(--text-hi);
+  font-family:var(--font-body);
+  overflow-x:hidden;
+  min-height:100vh;
+}
+
+/* ambient backdrop: sparse pulsing nodes suggesting a global network */
+#backdrop{
+  position:fixed; inset:0; z-index:0; pointer-events:none;
+  background:
+    radial-gradient(1px 1px at 8% 22%, rgba(51,230,255,.55) 0, transparent 60%),
+    radial-gradient(1px 1px at 18% 68%, rgba(74,141,255,.5) 0, transparent 60%),
+    radial-gradient(1px 1px at 32% 12%, rgba(51,230,255,.4) 0, transparent 60%),
+    radial-gradient(1px 1px at 47% 80%, rgba(74,141,255,.45) 0, transparent 60%),
+    radial-gradient(1px 1px at 61% 30%, rgba(51,230,255,.5) 0, transparent 60%),
+    radial-gradient(1px 1px at 74% 58%, rgba(74,141,255,.4) 0, transparent 60%),
+    radial-gradient(1px 1px at 85% 15%, rgba(51,230,255,.45) 0, transparent 60%),
+    radial-gradient(1px 1px at 92% 74%, rgba(74,141,255,.4) 0, transparent 60%),
+    radial-gradient(ellipse at 50% -10%, rgba(51,230,255,.06), transparent 55%);
+  animation:driftNodes 14s ease-in-out infinite alternate;
+}
+@keyframes driftNodes{
+  from{opacity:.55; transform:translateY(0);}
+  to{opacity:1; transform:translateY(-6px);}
+}
+
+.app{position:relative; z-index:1; max-width:1400px; margin:0 auto; padding:18px 20px 60px;}
+
+/* ============================================================
+   HEADER
+   ============================================================ */
+header.topbar{
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
+  padding:14px 18px; margin-bottom:16px;
+  background:linear-gradient(180deg, var(--bg-panel), var(--bg-panel-2));
+  border:1px solid var(--line); border-radius:var(--radius);
+  position:relative; overflow:hidden;
+}
+header.topbar::after{
+  content:""; position:absolute; left:-40%; top:0; bottom:0; width:40%;
+  background:linear-gradient(90deg, transparent, rgba(51,230,255,.07), transparent);
+  animation:sweep 5s linear infinite;
+}
+@keyframes sweep{ from{left:-40%;} to{left:120%;} }
+
+.brand{display:flex; align-items:center; gap:12px; z-index:1;}
+.brand-mark{
+  width:38px; height:38px; border-radius:9px;
+  background:radial-gradient(circle at 30% 30%, var(--cyan), var(--blue) 70%);
+  box-shadow:var(--shadow-glow-cyan);
+  display:flex; align-items:center; justify-content:center;
+  font-family:var(--font-mono); font-weight:700; color:#001019; font-size:16px;
+  flex:none;
+}
+.brand-text h1{
+  margin:0; font-family:var(--font-display); font-size:16px; letter-spacing:.06em;
+  text-transform:uppercase; color:var(--text-hi);
+}
+.brand-text p{margin:2px 0 0; font-size:11px; color:var(--text-dim); letter-spacing:.05em;}
+
+.topbar-controls{display:flex; align-items:center; gap:8px; z-index:1;}
+.icon-btn{
+  background:var(--bg-card); border:1px solid var(--line); color:var(--text-mid);
+  width:38px; height:38px; border-radius:8px; cursor:pointer;
+  display:flex; align-items:center; justify-content:center; font-size:16px;
+  transition:border-color .15s, color .15s, transform .1s;
+}
+.icon-btn:hover{border-color:var(--cyan-dim); color:var(--cyan);}
+.icon-btn:active{transform:scale(.94);}
+.icon-btn:focus-visible, button:focus-visible, .action-btn:focus-visible{
+  outline:2px solid var(--cyan); outline-offset:2px;
+}
+.icon-btn.active{color:var(--cyan); border-color:var(--cyan-dim); box-shadow:var(--shadow-glow-cyan);}
+
+.timer-chip{
+  font-family:var(--font-mono); font-size:20px; font-weight:600; color:var(--cyan);
+  background:var(--bg-card); border:1px solid var(--line-bright); border-radius:8px;
+  padding:8px 14px; letter-spacing:.05em; min-width:92px; text-align:center;
+}
+.timer-chip.low{color:var(--red); border-color:var(--red-dim); animation:tickPulse 1s infinite;}
+@keyframes tickPulse{0%,100%{box-shadow:0 0 0 rgba(255,77,94,0);} 50%{box-shadow:0 0 14px rgba(255,77,94,.4);}}
+
+/* ============================================================
+   KPI GRID
+   ============================================================ */
+.kpi-grid{
+  display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:16px;
+}
+@media (max-width:980px){ .kpi-grid{grid-template-columns:repeat(2,1fr);} }
+@media (max-width:520px){ .kpi-grid{grid-template-columns:1fr 1fr;} }
+
+.kpi-card{
+  background:var(--bg-card); border:1px solid var(--line); border-radius:var(--radius);
+  padding:12px 14px; position:relative; overflow:hidden; transition:box-shadow .3s, border-color .3s;
+}
+.kpi-card::before{
+  content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--accent,var(--cyan));
+}
+.kpi-label{
+  font-size:10px; text-transform:uppercase; letter-spacing:.08em; color:var(--text-dim); margin-bottom:6px;
+}
+.kpi-value{
+  font-family:var(--font-mono); font-size:24px; font-weight:700; color:var(--text-hi); line-height:1;
+  display:flex; align-items:baseline; gap:4px;
+}
+.kpi-value .unit{font-size:12px; color:var(--text-mid); font-weight:400;}
+.kpi-bar{height:4px; border-radius:2px; background:var(--line); margin-top:8px; overflow:hidden;}
+.kpi-bar-fill{height:100%; border-radius:2px; background:var(--accent,var(--cyan)); transition:width .5s ease;}
+.kpi-delta{
+  position:absolute; right:12px; top:12px; font-family:var(--font-mono); font-size:12px; font-weight:700;
+  opacity:0; transform:translateY(4px); transition:opacity .3s, transform .3s;
+}
+.kpi-delta.show{opacity:1; transform:translateY(0);}
+.kpi-delta.up{color:var(--green);}
+.kpi-delta.down{color:var(--red);}
+.kpi-card.flash{box-shadow:0 0 0 1px var(--accent,var(--cyan)), 0 0 16px rgba(51,230,255,.25);}
+
+/* ============================================================
+   MAIN LAYOUT
+   ============================================================ */
+.main-grid{
+  display:grid; grid-template-columns:1fr 340px; gap:16px; align-items:start;
+}
+@media (max-width:980px){ .main-grid{grid-template-columns:1fr;} }
+
+.panel{
+  background:var(--bg-panel); border:1px solid var(--line); border-radius:var(--radius);
+  padding:14px 16px;
+}
+.panel h2{
+  margin:0 0 12px; font-size:12px; text-transform:uppercase; letter-spacing:.08em;
+  color:var(--text-mid); display:flex; align-items:center; justify-content:space-between;
+}
+.panel h2 .count{
+  font-family:var(--font-mono); background:var(--bg-card); border:1px solid var(--line);
+  padding:2px 8px; border-radius:20px; font-size:11px; color:var(--cyan);
+}
+
+/* ============================================================
+   ALERTS
+   ============================================================ */
+#alertFeed{display:flex; flex-direction:column; gap:12px; min-height:180px;}
+.empty-state{
+  text-align:center; padding:40px 10px; color:var(--text-dim); font-size:13px;
+}
+.empty-state .dot{
+  width:8px; height:8px; border-radius:50%; background:var(--green); margin:0 auto 10px;
+  box-shadow:0 0 10px var(--green); animation:blink 1.6s infinite;
+}
+@keyframes blink{0%,100%{opacity:1;} 50%{opacity:.3;}}
+
+.alert-card{
+  background:var(--bg-card); border:1px solid var(--line); border-left:4px solid var(--accent, var(--blue));
+  border-radius:8px; padding:12px 14px; position:relative; overflow:hidden;
+  animation:slideIn .35s ease;
+}
+@keyframes slideIn{from{opacity:0; transform:translateY(-8px);} to{opacity:1; transform:translateY(0);}}
+.alert-card.leaving{animation:slideOut .3s ease forwards;}
+@keyframes slideOut{to{opacity:0; transform:translateX(20px); max-height:0; padding:0; margin:0; border:0;}}
+.alert-card.critical{box-shadow:var(--shadow-glow-red);}
+.alert-card.critical .alert-icon{animation:critPulse 1.1s infinite;}
+@keyframes critPulse{0%,100%{transform:scale(1);} 50%{transform:scale(1.15);}}
+
+.alert-top{display:flex; align-items:flex-start; gap:10px;}
+.alert-icon{font-size:20px; line-height:1; flex:none; margin-top:1px;}
+.alert-headline{flex:1; min-width:0;}
+.alert-title-row{display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+.alert-title{font-weight:700; font-size:14px; color:var(--text-hi);}
+.badge{
+  font-size:9px; text-transform:uppercase; letter-spacing:.06em; font-weight:700;
+  padding:2px 7px; border-radius:20px; border:1px solid transparent;
+}
+.badge.critical{color:var(--red); background:var(--red-dim); border-color:var(--red);}
+.badge.high{color:var(--orange); background:var(--orange-dim); border-color:var(--orange);}
+.badge.medium{color:var(--blue); background:rgba(74,141,255,.12); border-color:var(--blue);}
+.badge.low{color:var(--green); background:var(--green-dim); border-color:var(--green);}
+
+.alert-desc{font-size:12.5px; color:var(--text-mid); margin:5px 0 6px; line-height:1.45;}
+.alert-impact{font-size:11px; color:var(--text-dim); font-style:italic; margin-bottom:8px;}
+.alert-impact b{color:var(--cyan); font-style:normal;}
+
+.alert-timerbar{height:3px; background:var(--line); border-radius:2px; overflow:hidden; margin-bottom:10px;}
+.alert-timerbar-fill{height:100%; background:var(--accent,var(--blue)); transition:width 1s linear;}
+
+.action-row{display:flex; flex-wrap:wrap; gap:6px;}
+.action-btn{
+  font-family:var(--font-body); font-size:12px; font-weight:600; cursor:pointer;
+  padding:7px 11px; border-radius:6px; border:1px solid var(--line-bright);
+  background:var(--bg-panel-2); color:var(--text-hi); transition:all .15s;
+}
+.action-btn:hover{border-color:var(--cyan); color:var(--cyan); background:rgba(51,230,255,.06);}
+.action-btn:active{transform:scale(.96);}
+.action-btn.negative{border-color:var(--line); color:var(--text-dim);}
+.action-btn.negative:hover{border-color:var(--red-dim); color:var(--red);}
+.action-btn.primary{border-color:var(--cyan-dim); color:var(--cyan);}
+
+/* ============================================================
+   LOG / SIDEBAR
+   ============================================================ */
+.side-col{display:flex; flex-direction:column; gap:16px;}
+#eventLog{
+  display:flex; flex-direction:column-reverse; gap:6px; max-height:420px; overflow-y:auto;
+  font-family:var(--font-mono); font-size:11.5px;
+}
+#eventLog::-webkit-scrollbar{width:6px;}
+#eventLog::-webkit-scrollbar-thumb{background:var(--line-bright); border-radius:3px;}
+.log-entry{padding:6px 8px; border-left:2px solid var(--line); color:var(--text-mid); border-radius:2px; background:rgba(255,255,255,.015);}
+.log-entry .t{color:var(--text-dim); margin-right:6px;}
+.log-entry.good{border-color:var(--green); color:var(--green);}
+.log-entry.bad{border-color:var(--red); color:var(--red);}
+.log-entry.info{border-color:var(--blue); color:var(--text-mid);}
+
+.score-panel .big-score{
+  font-family:var(--font-mono); font-size:38px; font-weight:700; color:var(--cyan);
+  text-shadow:0 0 20px rgba(51,230,255,.4);
+}
+.score-panel .sub{font-size:11px; color:var(--text-dim); margin-top:2px;}
+.score-panel .stat-row{display:flex; justify-content:space-between; font-size:12px; color:var(--text-mid); margin-top:8px; padding-top:8px; border-top:1px solid var(--line);}
+.score-panel .stat-row span:last-child{color:var(--text-hi); font-family:var(--font-mono);}
+
+/* ============================================================
+   MODALS / OVERLAYS
+   ============================================================ */
+.overlay{
+  position:fixed; inset:0; background:rgba(4,7,12,.82); backdrop-filter:blur(3px);
+  display:flex; align-items:center; justify-content:center; z-index:50; padding:20px;
+  animation:fadeIn .2s ease;
+}
+@keyframes fadeIn{from{opacity:0;} to{opacity:1;}}
+.overlay.hidden{display:none;}
+.modal{
+  background:linear-gradient(180deg, var(--bg-panel), var(--bg-panel-2)); border:1px solid var(--line-bright);
+  border-radius:14px; max-width:520px; width:100%; padding:26px 28px; position:relative;
+  box-shadow:0 20px 60px rgba(0,0,0,.5);
+}
+.modal h2{margin-top:0; font-family:var(--font-display); letter-spacing:.03em; color:var(--text-hi); font-size:20px;}
+.modal p, .modal li{color:var(--text-mid); font-size:13.5px; line-height:1.6;}
+.modal ul{padding-left:18px;}
+.modal .close-x{
+  position:absolute; top:16px; right:16px; background:none; border:none; color:var(--text-dim);
+  font-size:20px; cursor:pointer; width:30px; height:30px;
+}
+.modal .close-x:hover{color:var(--cyan);}
+.modal-actions{margin-top:18px; display:flex; gap:10px; justify-content:flex-end;}
+.btn{
+  font-family:var(--font-body); font-weight:700; font-size:13px; padding:10px 18px; border-radius:8px;
+  border:1px solid var(--line-bright); background:var(--bg-card); color:var(--text-hi); cursor:pointer;
+}
+.btn.primary{background:linear-gradient(135deg, var(--cyan), var(--blue)); color:#031018; border:none; box-shadow:var(--shadow-glow-cyan);}
+.btn:hover{filter:brightness(1.1);}
+
+/* results screen */
+.grade-badge{
+  width:110px; height:110px; border-radius:50%; margin:6px auto 14px; display:flex; align-items:center; justify-content:center;
+  font-family:var(--font-display); font-size:44px; font-weight:800; border:3px solid var(--cyan); color:var(--cyan);
+  box-shadow:var(--shadow-glow-cyan);
+}
+.results-kpis{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:16px 0;}
+.results-kpis div{background:var(--bg-card); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:12px; color:var(--text-mid);}
+.results-kpis div b{display:block; font-family:var(--font-mono); font-size:16px; color:var(--text-hi); margin-top:2px;}
+.results-stats{display:flex; gap:10px; margin-top:10px; flex-wrap:wrap;}
+.results-stats .pill{flex:1; min-width:100px; text-align:center; background:var(--bg-card); border:1px solid var(--line); border-radius:8px; padding:10px;}
+.results-stats .pill b{display:block; font-family:var(--font-mono); font-size:18px;}
+.results-stats .pill.good b{color:var(--green);}
+.results-stats .pill.bad b{color:var(--red);}
+.summary-text{
+  margin-top:14px; padding:12px 14px; background:rgba(51,230,255,.05); border:1px solid var(--cyan-dim);
+  border-radius:8px; font-size:13px; color:var(--text-hi);
+}
+
+/* paused veil */
+#pausedVeil{
+  position:fixed; inset:0; background:rgba(4,7,12,.7); z-index:40; display:flex; align-items:center; justify-content:center;
+}
+#pausedVeil.hidden{display:none;}
+#pausedVeil .msg{font-family:var(--font-display); font-size:22px; letter-spacing:.08em; color:var(--cyan); text-transform:uppercase;}
+
+.visually-hidden{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0);}
+</style>
+</head>
+<body>
+<div id="backdrop" aria-hidden="true"></div>
+
+<div class="app">
+
+  <!-- ============ HEADER ============ -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">CT</div>
+      <div class="brand-text">
+        <h1>Supply Chain Control Tower</h1>
+        <p>Head of Operations &mdash; Live Command Session</p>
+      </div>
+    </div>
+    <div class="topbar-controls">
+      <div class="timer-chip" id="timerChip">03:00</div>
+      <button class="icon-btn active" id="soundBtn" title="Toggle sound" aria-label="Toggle sound">🔊</button>
+      <button class="icon-btn" id="pauseBtn" title="Pause" aria-label="Pause game">⏸</button>
+      <button class="icon-btn" id="helpBtn" title="Help" aria-label="Show instructions">?</button>
+    </div>
+  </header>
+
+  <!-- ============ KPI GRID ============ -->
+  <div class="kpi-grid" id="kpiGrid"><!-- injected --></div>
+
+  <!-- ============ MAIN GRID ============ -->
+  <div class="main-grid">
+    <section class="panel">
+      <h2>Live Operational Alerts <span class="count" id="alertCount">0 active</span></h2>
+      <div id="alertFeed">
+        <div class="empty-state" id="emptyState"><div class="dot"></div>All systems nominal. Monitoring the network for disruptions&hellip;</div>
+      </div>
+    </section>
+
+    <div class="side-col">
+      <section class="panel score-panel">
+        <h2>Session Score</h2>
+        <div class="big-score" id="scoreDisplay">0</div>
+        <div class="sub">points</div>
+        <div class="stat-row"><span>Alerts Resolved</span><span id="resolvedStat">0</span></div>
+        <div class="stat-row"><span>Correct Decisions</span><span id="correctStat">0</span></div>
+        <div class="stat-row"><span>Wrong Decisions</span><span id="wrongStat">0</span></div>
+      </section>
+
+      <section class="panel">
+        <h2>Event Log</h2>
+        <div id="eventLog"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- ============ HELP MODAL ============ -->
+<div class="overlay" id="helpOverlay">
+  <div class="modal">
+    <button class="close-x" id="closeHelp" aria-label="Close">&times;</button>
+    <h2>How the Control Tower Works</h2>
+    <p>You are the Head of Operations for a global supply chain. Alerts will arrive continuously for <b>3 minutes</b> &mdash; port delays, supplier failures, demand spikes, and more.</p>
+    <ul>
+      <li><b>Pick an action</b> on each alert before its timer runs out.</li>
+      <li>Strong decisions raise your KPIs and score; weak ones raise cost and hurt customers.</li>
+      <li>Some decisions have <b>delayed consequences</b> that land a few seconds later.</li>
+      <li>Ignoring an alert or letting its timer expire is treated as a failed response.</li>
+      <li>As time passes, alerts arrive faster and several stay active at once.</li>
+    </ul>
+    <p>Keep <b>Service Level</b>, <b>Customer Satisfaction</b>, <b>Inventory Health</b>, and <b>Transportation Efficiency</b> high, <b>Operating Cost</b> low, and protect as much <b>Revenue</b> as you can.</p>
+    <div class="modal-actions"><button class="btn primary" id="startFromHelp">Start Shift</button></div>
+  </div>
+</div>
+
+<!-- ============ RESULTS MODAL ============ -->
+<div class="overlay hidden" id="resultsOverlay">
+  <div class="modal" style="max-width:560px;">
+    <h2 style="text-align:center;">Shift Complete</h2>
+    <div class="grade-badge" id="gradeBadge">A</div>
+    <p style="text-align:center; margin-top:-8px;">Final Score: <b id="finalScore" style="color:var(--cyan); font-family:var(--font-mono);">0</b></p>
+    <div class="results-kpis" id="resultsKpis"></div>
+    <div class="results-stats">
+      <div class="pill"><span>Resolved</span><b id="rsResolved">0</b></div>
+      <div class="pill good"><span>Correct</span><b id="rsCorrect">0</b></div>
+      <div class="pill bad"><span>Wrong</span><b id="rsWrong">0</b></div>
+    </div>
+    <div class="summary-text" id="summaryText"></div>
+    <div class="modal-actions">
+      <button class="btn" id="closeResults">Close</button>
+      <button class="btn primary" id="playAgainBtn">Play Again</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ PAUSE VEIL ============ -->
+<div id="pausedVeil" class="hidden"><div class="msg">Paused</div></div>
+
+<div aria-live="polite" class="visually-hidden" id="liveRegion"></div>
+
+<script>
+/* ============================================================
+   GAME CONFIGURATION
+   ============================================================ */
+const GAME_LENGTH = 180; // seconds
+const MAX_CONCURRENT_ALERTS = 6;
+
+const ALERT_TYPES = [
+  {
+    key:'port', icon:'🚢', title:'Port Congestion',
+    desc:['Container vessel queued outside port; berth delay compounding.','Yard congestion at destination port is stalling container pickup.'],
+    impact:'Delays inbound goods and downstream production schedules.',
+    priority:'high',
+    actions:[
+      {label:'Reroute Trucks', kind:'moderate', kpi:{transportEfficiency:6, serviceLevel:4, operatingCost:3}, msg:'Trucks rerouted around the congested port.'},
+      {label:'Approve Air Freight', kind:'best', kpi:{serviceLevel:10, satisfaction:6, operatingCost:9, revenueProtected:8000}, msg:'Critical containers airlifted to bypass the bottleneck.'},
+    ]
+  },
+  {
+    key:'supplier', icon:'🏭', title:'Supplier Delay',
+    desc:['Tier-1 supplier confirms a 4-day shipment slip.','Key component supplier missed its committed ship date.'],
+    impact:'Threatens production line continuity within 48 hours.',
+    priority:'high',
+    actions:[
+      {label:'Use Backup Supplier', kind:'best', kpi:{serviceLevel:9, inventoryHealth:6, operatingCost:5, revenueProtected:6000}, msg:'Backup supplier activated, coverage restored.'},
+      {label:'Expedite Shipment', kind:'moderate', kpi:{serviceLevel:4, operatingCost:6}, msg:'Original shipment expedited at a premium.'},
+    ]
+  },
+  {
+    key:'truck', icon:'🚚', title:'Truck Breakdown',
+    desc:['Delivery truck broke down mid-route on Interstate corridor.','Fleet vehicle disabled; cargo stranded en route.'],
+    impact:'Puts last-mile delivery windows at risk for multiple customers.',
+    priority:'medium',
+    actions:[
+      {label:'Reroute Trucks', kind:'best', kpi:{transportEfficiency:9, serviceLevel:5, operatingCost:2}, msg:'Nearby fleet truck rerouted to cover the load.'},
+      {label:'Expedite Shipment', kind:'moderate', kpi:{transportEfficiency:4, operatingCost:5}, msg:'Replacement dispatched, minor delay absorbed.'},
+    ]
+  },
+  {
+    key:'warehouse', icon:'📦', title:'Warehouse Running Out of Stock',
+    desc:['Regional warehouse is 6 hours from a stockout on a top SKU.','Fast-moving SKU inventory has fallen below safety stock.'],
+    impact:'Risks stockouts at retail and lost sell-through revenue.',
+    priority:'high',
+    actions:[
+      {label:'Transfer Inventory', kind:'best', kpi:{inventoryHealth:9, serviceLevel:6, operatingCost:3, revenueProtected:5000}, msg:'Stock transferred in from a neighboring warehouse.'},
+      {label:'Increase Production', kind:'moderate', kpi:{inventoryHealth:5, operatingCost:6}, msg:'Production ramped, replenishment underway but slower.'},
+    ]
+  },
+  {
+    key:'customs', icon:'🛃', title:'Customs Inspection',
+    desc:['Shipment flagged for a random customs inspection.','Import documentation triggered an extended customs hold.'],
+    impact:'Adds unpredictable transit delay at the border.',
+    priority:'medium',
+    actions:[
+      {label:'Expedite Shipment', kind:'best', kpi:{serviceLevel:8, operatingCost:4, revenueProtected:3000}, msg:'Compliance team expedited clearance paperwork.'},
+      {label:'Approve Air Freight', kind:'moderate', kpi:{serviceLevel:5, operatingCost:8}, msg:'Alternate goods air-freighted to cover the gap.'},
+    ]
+  },
+  {
+    key:'demand', icon:'📈', title:'Demand Spike',
+    desc:['Unplanned demand surge detected on a flagship product.','Viral social mention has tripled order volume overnight.'],
+    impact:'Opportunity to protect revenue if supply keeps pace.',
+    priority:'medium',
+    actions:[
+      {label:'Increase Production', kind:'best', kpi:{inventoryHealth:7, satisfaction:6, operatingCost:5, revenueProtected:9000}, msg:'Production lines scaled up to meet the surge.'},
+      {label:'Transfer Inventory', kind:'moderate', kpi:{satisfaction:4, operatingCost:3, revenueProtected:4000}, msg:'Inventory pooled from other regions to fill orders.'},
+    ]
+  },
+  {
+    key:'factory', icon:'⚙️', title:'Factory Machine Failure',
+    desc:['Critical stamping machine failed on the primary line.','Assembly line halted after a machine fault.'],
+    impact:'Direct hit to production output and order fulfillment.',
+    priority:'critical',
+    actions:[
+      {label:'Use Backup Supplier', kind:'best', kpi:{inventoryHealth:8, serviceLevel:6, operatingCost:6, revenueProtected:5000}, msg:'Contract manufacturer activated to cover output.'},
+      {label:'Increase Production', kind:'moderate', kpi:{inventoryHealth:3, operatingCost:4}, msg:'Remaining lines pushed to partial extra capacity.'},
+    ]
+  },
+  {
+    key:'weather', icon:'⛈️', title:'Weather Disruption',
+    desc:['Severe storm system is closing regional highways.','Winter weather advisory is grounding regional freight.'],
+    impact:'Threatens on-time delivery across an entire region.',
+    priority:'medium',
+    actions:[
+      {label:'Reroute Trucks', kind:'best', kpi:{transportEfficiency:8, serviceLevel:5, operatingCost:3}, msg:'Fleet rerouted around the storm corridor.'},
+      {label:'Approve Air Freight', kind:'moderate', kpi:{serviceLevel:4, operatingCost:8}, msg:'Priority freight shifted to air to dodge the storm.'},
+    ]
+  },
+  {
+    key:'miscount', icon:'🧮', title:'Wrong Inventory Count',
+    desc:['Cycle count found a major discrepancy vs. system records.','Warehouse audit uncovered an inventory data mismatch.'],
+    impact:'Undermines planning accuracy and risks phantom stockouts.',
+    priority:'low',
+    actions:[
+      {label:'Transfer Inventory', kind:'best', kpi:{inventoryHealth:7, operatingCost:2}, msg:'Recount completed and inventory records corrected.'},
+      {label:'Increase Production', kind:'moderate', kpi:{inventoryHealth:3, operatingCost:4}, msg:'Buffer stock added to absorb the uncertainty.'},
+    ]
+  },
+  {
+    key:'damaged', icon:'💥', title:'Damaged Shipment',
+    desc:['Inbound pallet arrived with significant transit damage.','Quality check flagged damaged goods in an inbound container.'],
+    impact:'Puts a customer order at risk of being short-shipped.',
+    priority:'medium',
+    actions:[
+      {label:'Expedite Shipment', kind:'best', kpi:{serviceLevel:8, satisfaction:7, operatingCost:4, revenueProtected:4000}, msg:'Replacement shipment expedited to the customer.'},
+      {label:'Approve Air Freight', kind:'moderate', kpi:{satisfaction:4, operatingCost:7}, msg:'Partial replacement flown in to soften the miss.'},
+    ]
+  },
+];
+
+const PRIORITY_TIME = { critical:16, high:20, medium:26, low:32 };
+const PRIORITY_ORDER = { critical:0, high:1, medium:2, low:3 };
+
+/* ============================================================
+   STATE
+   ============================================================ */
+const state = {
+  time: GAME_LENGTH,
+  running: false,
+  paused: false,
+  soundOn: true,
+  kpis: {
+    serviceLevel: 92,
+    satisfaction: 88,
+    inventoryHealth: 85,
+    transportEfficiency: 90,
+    operatingCost: 42,
+    revenueProtected: 0,
+    score: 0,
+  },
+  activeAlerts: [],
+  nextId: 1,
+  spawnCountdown: 5,
+  resolvedCount: 0,
+  correctCount: 0,
+  wrongCount: 0,
+  tickHandle: null,
+  gameActive: false, // guards delayed setTimeout callbacks
+};
+
+const KPI_META = [
+  {key:'serviceLevel', label:'Service Level', unit:'%', accent:'var(--cyan)', kind:'pct'},
+  {key:'satisfaction', label:'Customer Satisfaction', unit:'%', accent:'var(--blue)', kind:'pct'},
+  {key:'inventoryHealth', label:'Inventory Health', unit:'%', accent:'var(--green)', kind:'pct'},
+  {key:'transportEfficiency', label:'Transportation Efficiency', unit:'%', accent:'var(--cyan)', kind:'pct'},
+  {key:'operatingCost', label:'Operating Cost', unit:'idx', accent:'var(--orange)', kind:'pct-inverse'},
+  {key:'revenueProtected', label:'Revenue Protected', unit:'$', accent:'var(--green)', kind:'money'},
+  {key:'score', label:'Score', unit:'pts', accent:'var(--cyan)', kind:'raw'},
+  {key:'time', label:'Remaining Time', unit:'', accent:'var(--blue)', kind:'time'},
+];
+
+/* ============================================================
+   DOM REFS
+   ============================================================ */
+const kpiGrid = document.getElementById('kpiGrid');
+const alertFeed = document.getElementById('alertFeed');
+const emptyState = document.getElementById('emptyState');
+const alertCountEl = document.getElementById('alertCount');
+const timerChip = document.getElementById('timerChip');
+const eventLog = document.getElementById('eventLog');
+const scoreDisplay = document.getElementById('scoreDisplay');
+const resolvedStat = document.getElementById('resolvedStat');
+const correctStat = document.getElementById('correctStat');
+const wrongStat = document.getElementById('wrongStat');
+const liveRegion = document.getElementById('liveRegion');
+
+/* ============================================================
+   INIT KPI CARDS
+   ============================================================ */
+function buildKpiGrid(){
+  kpiGrid.innerHTML = KPI_META.map(m => `
+    <div class="kpi-card" id="kpi-${m.key}" style="--accent:${m.accent}">
+      <div class="kpi-delta" id="delta-${m.key}"></div>
+      <div class="kpi-label">${m.label}</div>
+      <div class="kpi-value"><span id="val-${m.key}">--</span><span class="unit">${m.unit}</span></div>
+      ${m.kind==='pct'||m.kind==='pct-inverse' ? `<div class="kpi-bar"><div class="kpi-bar-fill" id="bar-${m.key}"></div></div>` : ''}
+    </div>
+  `).join('');
+}
+buildKpiGrid();
+
+function formatMoney(n){
+  return '$' + Math.round(n).toLocaleString('en-US');
+}
+function formatTime(sec){
+  sec = Math.max(0, Math.round(sec));
+  const m = Math.floor(sec/60).toString().padStart(2,'0');
+  const s = (sec%60).toString().padStart(2,'0');
+  return `${m}:${s}`;
+}
+
+function renderKpis(deltas){
+  KPI_META.forEach(m=>{
+    const valEl = document.getElementById(`val-${m.key}`);
+    const card = document.getElementById(`kpi-${m.key}`);
+    let raw;
+    if(m.key==='time') raw = state.time; else raw = state.kpis[m.key];
+
+    if(m.kind==='pct'||m.kind==='pct-inverse'){
+      const clamped = Math.max(0, Math.min(100, raw));
+      valEl.textContent = Math.round(clamped);
+      const bar = document.getElementById(`bar-${m.key}`);
+      if(bar) bar.style.width = clamped + '%';
+    } else if(m.kind==='money'){
+      valEl.textContent = formatMoney(raw);
+    } else if(m.kind==='time'){
+      valEl.textContent = formatTime(raw);
+    } else {
+      valEl.textContent = Math.round(raw);
+    }
+
+    if(deltas && deltas[m.key]){
+      const d = deltas[m.key];
+      const deltaEl = document.getElementById(`delta-${m.key}`);
+      const positiveIsGood = m.key !== 'operatingCost';
+      const isGood = positiveIsGood ? d>0 : d<0;
+      deltaEl.textContent = (d>0?'+':'') + (m.kind==='money'? formatMoney(d): Math.round(d));
+      deltaEl.className = 'kpi-delta show ' + (isGood?'up':'down');
+      card.classList.add('flash');
+      setTimeout(()=>{ deltaEl.classList.remove('show'); card.classList.remove('flash'); }, 1400);
+    }
+  });
+  scoreDisplay.textContent = Math.max(0, Math.round(state.kpis.score));
+}
+
+/* ============================================================
+   TIMER CHIP
+   ============================================================ */
+function renderTimerChip(){
+  timerChip.textContent = formatTime(state.time);
+  timerChip.classList.toggle('low', state.time <= 20);
+}
+
+/* ============================================================
+   LOGGING
+   ============================================================ */
+function logEvent(message, tone){
+  const el = document.createElement('div');
+  el.className = 'log-entry ' + (tone||'info');
+  const t = new Date();
+  const stamp = t.toTimeString().slice(0,8);
+  el.innerHTML = `<span class="t">${stamp}</span>${message}`;
+  eventLog.appendChild(el);
+  while(eventLog.children.length > 60){ eventLog.removeChild(eventLog.firstChild); }
+  liveRegion.textContent = message;
+}
+
+/* ============================================================
+   ALERT SPAWNING
+   ============================================================ */
+function pickPriority(){
+  const elapsed = GAME_LENGTH - state.time;
+  // as time passes, weight toward more urgent priorities
+  const roll = Math.random()*100 + Math.min(30, elapsed/4);
+  if(roll > 88) return 'critical';
+  if(roll > 62) return 'high';
+  if(roll > 30) return 'medium';
+  return 'low';
+}
+
+function spawnAlert(){
+  if(state.activeAlerts.length >= MAX_CONCURRENT_ALERTS) return;
+  const type = ALERT_TYPES[Math.floor(Math.random()*ALERT_TYPES.length)];
+  const priority = pickPriority();
+  const time = PRIORITY_TIME[priority];
+  const desc = type.desc[Math.floor(Math.random()*type.desc.length)];
+
+  const alert = {
+    id: state.nextId++,
+    type,
+    priority,
+    desc,
+    timeLeft: time,
+    maxTime: time,
+  };
+  state.activeAlerts.push(alert);
+  renderAlerts();
+  logEvent(`New alert: <b>${type.title}</b> (${priority.toUpperCase()})`, 'info');
+}
+
+function computeSpawnInterval(){
+  const elapsed = GAME_LENGTH - state.time;
+  // starts around 7-8s, tightens to ~3s by end
+  return Math.max(3, 8 - Math.floor(elapsed/22));
+}
+
+/* ============================================================
+   ALERT RESOLUTION
+   ============================================================ */
+function applyKpiDelta(delta){
+  const applied = {};
+  Object.keys(delta).forEach(k=>{
+    if(k==='revenueProtected'){
+      state.kpis.revenueProtected += delta[k];
+      applied[k] = delta[k];
+      return;
+    }
+    if(k==='score'){
+      state.kpis.score += delta[k];
+      applied[k] = delta[k];
+      return;
+    }
+    const before = state.kpis[k];
+    let after = before + delta[k];
+    after = Math.max(0, Math.min(100, after));
+    state.kpis[k] = after;
+    applied[k] = after - before;
+  });
+  return applied;
+}
+
+function scoreForAction(kind){
+  if(kind==='best') return 140;
+  if(kind==='moderate') return 60;
+  if(kind==='ignore') return -90;
+  if(kind==='delay') return -40;
+  return 0;
+}
+
+function removeAlertCard(id, cb){
+  const card = document.querySelector(`.alert-card[data-id="${id}"]`);
+  if(card){
+    card.classList.add('leaving');
+    setTimeout(()=>{ card.remove(); if(cb) cb(); }, 300);
+  } else if(cb) cb();
+}
+
+function resolveAlert(id, action){
+  const idx = state.activeAlerts.findIndex(a=>a.id===id);
+  if(idx === -1) return;
+  const alert = state.activeAlerts[idx];
+  state.activeAlerts.splice(idx,1);
+  state.resolvedCount++;
+
+  const isPositive = action.kind==='best' || action.kind==='moderate';
+  if(isPositive) state.correctCount++; else state.wrongCount++;
+
+  const delta = Object.assign({}, action.kpi, {score: scoreForAction(action.kind)});
+  const applied = applyKpiDelta(delta);
+  renderKpis(applied);
+  logEvent(`${alert.type.icon} <b>${alert.type.title}</b>: ${action.msg}`, isPositive?'good':'bad');
+
+  removeAlertCard(id, renderAlerts);
+  updateStatsPanel();
+
+  // delayed consequence for the "best" choice on high-pressure alerts: a small extra payoff a few seconds later
+  if(action.kind==='best' && Math.random() < 0.6){
+    const followUp = { serviceLevel: 2, satisfaction: 2 };
+    setTimeout(()=>{
+      if(!state.gameActive) return;
+      const applied2 = applyKpiDelta(followUp);
+      renderKpis(applied2);
+      logEvent(`Follow-through: ${alert.type.title} fully stabilized.`, 'good');
+    }, 4000 + Math.random()*2000);
+  }
+}
+
+function ignoreAlert(id){
+  const idx = state.activeAlerts.findIndex(a=>a.id===id);
+  if(idx === -1) return;
+  const alert = state.activeAlerts[idx];
+  state.activeAlerts.splice(idx,1);
+  state.resolvedCount++;
+  state.wrongCount++;
+
+  const delta = { serviceLevel:-6, satisfaction:-7, operatingCost:2, score: scoreForAction('ignore') };
+  const applied = applyKpiDelta(delta);
+  renderKpis(applied);
+  logEvent(`${alert.type.icon} <b>${alert.type.title}</b> was ignored &mdash; impact absorbed by the business.`, 'bad');
+  removeAlertCard(id, renderAlerts);
+  updateStatsPanel();
+}
+
+function delayAlert(id){
+  const alert = state.activeAlerts.find(a=>a.id===id);
+  if(!alert) return;
+  // shrink the remaining window and mark as delayed; if it now expires, penalty applies via expireAlert
+  alert.timeLeft = Math.min(alert.timeLeft, 8);
+  alert.delayed = true;
+  logEvent(`${alert.type.icon} Decision on <b>${alert.type.title}</b> deferred &mdash; window shortened.`, 'info');
+  renderAlerts();
+}
+
+function expireAlert(alert){
+  const idx = state.activeAlerts.findIndex(a=>a.id===alert.id);
+  if(idx === -1) return;
+  state.activeAlerts.splice(idx,1);
+  state.resolvedCount++;
+  state.wrongCount++;
+
+  const delta = { serviceLevel:-8, satisfaction:-8, transportEfficiency:-3, operatingCost:3, score: -100 };
+  const applied = applyKpiDelta(delta);
+  renderKpis(applied);
+  logEvent(`${alert.type.icon} <b>${alert.type.title}</b> expired unresolved.`, 'bad');
+  removeAlertCard(alert.id, renderAlerts);
+  updateStatsPanel();
+}
+
+function updateStatsPanel(){
+  resolvedStat.textContent = state.resolvedCount;
+  correctStat.textContent = state.correctCount;
+  wrongStat.textContent = state.wrongCount;
+}
+
+/* ============================================================
+   RENDER ALERT FEED
+   ============================================================ */
+function renderAlerts(){
+  alertCountEl.textContent = `${state.activeAlerts.length} active`;
+  emptyState.style.display = state.activeAlerts.length ? 'none' : 'block';
+
+  // sort by priority then time left
+  const sorted = [...state.activeAlerts].sort((a,b)=> PRIORITY_ORDER[a.priority]-PRIORITY_ORDER[b.priority] || a.timeLeft-b.timeLeft);
+
+  // remove existing alert cards (but keep empty state node)
+  [...alertFeed.querySelectorAll('.alert-card')].forEach(c=>c.remove());
+
+  sorted.forEach(alert=>{
+    const card = document.createElement('div');
+    card.className = `alert-card ${alert.priority}`;
+    card.dataset.id = alert.id;
+    const accentVar = alert.priority==='critical' ? 'var(--red)' : alert.priority==='high' ? 'var(--orange)' : alert.priority==='medium' ? 'var(--blue)' : 'var(--green)';
+    card.style.setProperty('--accent', accentVar);
+
+    const actionsHtml = alert.type.actions.map(a=>
+      `<button class="action-btn primary" data-id="${alert.id}" data-action="best-${alert.type.actions.indexOf(a)}">${a.label}</button>`
+    ).join('') +
+    `<button class="action-btn" data-id="${alert.id}" data-action="delay">Delay Decision</button>` +
+    `<button class="action-btn negative" data-id="${alert.id}" data-action="ignore">Ignore</button>`;
+
+    card.innerHTML = `
+      <div class="alert-top">
+        <div class="alert-icon">${alert.type.icon}</div>
+        <div class="alert-headline">
+          <div class="alert-title-row">
+            <span class="alert-title">${alert.type.title}</span>
+            <span class="badge ${alert.priority}">${alert.priority}</span>
+            ${alert.delayed ? '<span class="badge medium">deferred</span>' : ''}
+          </div>
+          <div class="alert-desc">${alert.desc}</div>
+          <div class="alert-impact"><b>Impact:</b> ${alert.type.impact}</div>
+        </div>
+      </div>
+      <div class="alert-timerbar"><div class="alert-timerbar-fill" style="width:${(alert.timeLeft/alert.maxTime*100)}%; background:${accentVar}"></div></div>
+      <div class="action-row">${actionsHtml}</div>
+    `;
+    alertFeed.appendChild(card);
+  });
+}
+
+alertFeed.addEventListener('click', (e)=>{
+  const btn = e.target.closest('.action-btn');
+  if(!btn || state.paused || !state.running) return;
+  const id = Number(btn.dataset.id);
+  const actionKey = btn.dataset.action;
+  if(actionKey === 'ignore'){ ignoreAlert(id); return; }
+  if(actionKey === 'delay'){ delayAlert(id); return; }
+  if(actionKey.startsWith('best-')){
+    const alert = state.activeAlerts.find(a=>a.id===id);
+    if(!alert) return;
+    const actionIndex = Number(actionKey.split('-')[1]);
+    const action = alert.type.actions[actionIndex];
+    resolveAlert(id, action);
+  }
+});
+
+/* update just the timer bars each tick without a full re-render (cheaper, avoids losing hover state) */
+function updateAlertTimers(){
+  state.activeAlerts.forEach(alert=>{
+    const card = document.querySelector(`.alert-card[data-id="${alert.id}"]`);
+    if(card){
+      const fill = card.querySelector('.alert-timerbar-fill');
+      if(fill) fill.style.width = Math.max(0,(alert.timeLeft/alert.maxTime*100)) + '%';
+    }
+  });
+}
+
+/* ============================================================
+   MAIN GAME LOOP
+   ============================================================ */
+function tick(){
+  if(!state.running || state.paused) return;
+
+  state.time -= 1;
+  state.spawnCountdown -= 1;
+
+  if(state.spawnCountdown <= 0){
+    spawnAlert();
+    state.spawnCountdown = computeSpawnInterval();
+  }
+
+  const expired = [];
+  state.activeAlerts.forEach(a=>{
+    a.timeLeft -= 1;
+    if(a.timeLeft <= 0) expired.push(a);
+  });
+  expired.forEach(expireAlert);
+
+  updateAlertTimers();
+  renderTimerChip();
+
+  if(state.time <= 0){
+    endGame();
+    return;
+  }
+}
+
+function startGame(){
+  state.running = true;
+  state.paused = false;
+  state.gameActive = true;
+  document.getElementById('helpOverlay').classList.add('hidden');
+  renderKpis();
+  renderTimerChip();
+  renderAlerts();
+  updateStatsPanel();
+  logEvent('Shift started. Monitoring global network for disruptions.', 'info');
+  if(state.tickHandle) clearInterval(state.tickHandle);
+  state.tickHandle = setInterval(tick, 1000);
+}
+
+function endGame(){
+  state.running = false;
+  state.gameActive = false;
+  clearInterval(state.tickHandle);
+  showResults();
+}
+
+/* ============================================================
+   PAUSE / RESUME
+   ============================================================ */
+const pauseBtn = document.getElementById('pauseBtn');
+const pausedVeil = document.getElementById('pausedVeil');
+pauseBtn.addEventListener('click', ()=>{
+  if(!state.running) return;
+  state.paused = !state.paused;
+  pausedVeil.classList.toggle('hidden', !state.paused);
+  pauseBtn.textContent = state.paused ? '▶' : '⏸';
+  pauseBtn.classList.toggle('active', state.paused);
+  logEvent(state.paused ? 'Session paused.' : 'Session resumed.', 'info');
+});
+
+/* ============================================================
+   SOUND TOGGLE (visual only)
+   ============================================================ */
+const soundBtn = document.getElementById('soundBtn');
+soundBtn.addEventListener('click', ()=>{
+  state.soundOn = !state.soundOn;
+  soundBtn.textContent = state.soundOn ? '🔊' : '🔇';
+  soundBtn.classList.toggle('active', state.soundOn);
+});
+
+/* ============================================================
+   HELP MODAL
+   ============================================================ */
+const helpOverlay = document.getElementById('helpOverlay');
+document.getElementById('helpBtn').addEventListener('click', ()=> helpOverlay.classList.remove('hidden'));
+document.getElementById('closeHelp').addEventListener('click', ()=>{
+  helpOverlay.classList.add('hidden');
+  if(!state.running && state.time === GAME_LENGTH) startGame();
+});
+document.getElementById('startFromHelp').addEventListener('click', ()=>{
+  helpOverlay.classList.add('hidden');
+  if(!state.running && state.resolvedCount===0 && state.time===GAME_LENGTH) startGame();
+});
+
+/* ============================================================
+   RESULTS
+   ============================================================ */
+const resultsOverlay = document.getElementById('resultsOverlay');
+function computeGrade(){
+  const k = state.kpis;
+  const posAvg = (k.serviceLevel + k.satisfaction + k.inventoryHealth + k.transportEfficiency) / 4;
+  const costScore = 100 - k.operatingCost;
+  const overall = (posAvg*0.6) + (costScore*0.25) + (Math.min(100, k.score/25)*0.15);
+  if(overall >= 90) return 'A+';
+  if(overall >= 80) return 'A';
+  if(overall >= 65) return 'B';
+  if(overall >= 45) return 'C';
+  return 'D';
+}
+
+function summaryFor(grade){
+  const texts = {
+    'A+':'Exceptional command of the network. Every major disruption was neutralized before it could touch the customer, and the cost base stayed lean throughout the shift.',
+    'A':'A strong shift. Most disruptions were resolved quickly and KPIs held near their targets, with only minor cost creep.',
+    'B':'A solid, workable shift. Key issues were handled, though a few slower calls let cost and satisfaction slip.',
+    'C':'A rough shift. Several alerts were ignored or expired, and the network is showing visible strain heading into the next one.',
+    'D':'A difficult shift. Disruptions consistently outpaced the response, and customer-facing KPIs took heavy damage.',
+  };
+  return texts[grade] || texts['C'];
+}
+
+function showResults(){
+  const grade = computeGrade();
+  document.getElementById('gradeBadge').textContent = grade;
+  document.getElementById('finalScore').textContent = Math.max(0, Math.round(state.kpis.score));
+  document.getElementById('rsResolved').textContent = state.resolvedCount;
+  document.getElementById('rsCorrect').textContent = state.correctCount;
+  document.getElementById('rsWrong').textContent = state.wrongCount;
+  document.getElementById('summaryText').textContent = summaryFor(grade);
+
+  const k = state.kpis;
+  document.getElementById('resultsKpis').innerHTML = `
+    <div>Service Level<b>${Math.round(k.serviceLevel)}%</b></div>
+    <div>Customer Satisfaction<b>${Math.round(k.satisfaction)}%</b></div>
+    <div>Inventory Health<b>${Math.round(k.inventoryHealth)}%</b></div>
+    <div>Transportation Efficiency<b>${Math.round(k.transportEfficiency)}%</b></div>
+    <div>Operating Cost<b>${Math.round(k.operatingCost)} idx</b></div>
+    <div>Revenue Protected<b>${formatMoney(k.revenueProtected)}</b></div>
+  `;
+  resultsOverlay.classList.remove('hidden');
+}
+
+document.getElementById('closeResults').addEventListener('click', ()=> resultsOverlay.classList.add('hidden'));
+document.getElementById('playAgainBtn').addEventListener('click', resetGame);
+
+function resetGame(){
+  clearInterval(state.tickHandle);
+  Object.assign(state, {
+    time: GAME_LENGTH,
+    running: false,
+    paused: false,
+    kpis: {
+      serviceLevel: 92, satisfaction: 88, inventoryHealth: 85,
+      transportEfficiency: 90, operatingCost: 42, revenueProtected: 0, score: 0,
+    },
+    activeAlerts: [],
+    nextId: 1,
+    spawnCountdown: 5,
+    resolvedCount: 0, correctCount: 0, wrongCount: 0,
+    gameActive: false,
+  });
+  eventLog.innerHTML = '';
+  pausedVeil.classList.add('hidden');
+  pauseBtn.textContent = '⏸';
+  pauseBtn.classList.remove('active');
+  resultsOverlay.classList.add('hidden');
+  renderKpis();
+  renderTimerChip();
+  renderAlerts();
+  updateStatsPanel();
+  startGame();
+}
+
+/* ============================================================
+   BOOT
+   ============================================================ */
+renderKpis();
+renderTimerChip();
+helpOverlay.classList.remove('hidden'); // greet with instructions before first shift
+</script>
+</body>
+</html>
